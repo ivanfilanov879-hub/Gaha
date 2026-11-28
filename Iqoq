@@ -1,0 +1,328 @@
+-- Delta Script Container v4 (исправленная верстка)
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local hasFile = (writefile and readfile and isfile and listfiles)
+
+local old = playerGui:FindFirstChild("DeltaContainer")
+if old then old:Destroy() end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "DeltaContainer"
+gui.ResetOnSpawn = false
+gui.Parent = playerGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 0, 0, 0)
+frame.Position = UDim2.new(0.5, -170, 0.5, -220)
+frame.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+frame.BorderSizePixel = 0
+frame.ClipsDescendants = true
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+-- Заголовок
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 38)
+title.BackgroundColor3 = Color3.fromRGB(28, 28, 38)
+title.Text = "⚡ Delta Container"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 15
+title.Parent = frame
+Instance.new("UICorner", title).CornerRadius = UDim.new(0, 12)
+
+-- Кнопка свернуть
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(0, 30, 0, 30)
+toggleBtn.Position = UDim2.new(1, -34, 0, 4)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+toggleBtn.Text = "–"
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 18
+toggleBtn.Parent = title
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 6)
+
+-- Прокручиваемое содержимое
+local content = Instance.new("ScrollingFrame")
+content.Size = UDim2.new(1, 0, 1, -38)
+content.Position = UDim2.new(0, 0, 0, 38)
+content.BackgroundTransparency = 1
+content.BorderSizePixel = 0
+content.ScrollBarThickness = 4
+content.CanvasSize = UDim2.new(0, 0, 0, 0)
+content.ScrollingDirection = Enum.ScrollingDirection.Y
+content.Parent = frame
+
+-- Отступы для контента (Padding)
+local contentPadding = Instance.new("UIPadding")
+contentPadding.PaddingTop = UDim.new(0, 8)
+contentPadding.PaddingLeft = UDim.new(0, 10)
+contentPadding.PaddingRight = UDim.new(0, 10)
+contentPadding.PaddingBottom = UDim.new(0, 10)
+contentPadding.Parent = content
+
+local contentLayout = Instance.new("UIListLayout")
+contentLayout.Padding = UDim.new(0, 8)
+contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+contentLayout.Parent = content
+contentLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    content.CanvasSize = UDim2.new(0, 0, 0, contentLayout.AbsoluteContentSize.Y + 20)
+end)
+
+-- Поле ввода скрипта
+local box = Instance.new("TextBox")
+box.Size = UDim2.new(1, 0, 0, 110) -- 1,0 = вся ширина контента
+box.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+box.TextColor3 = Color3.fromRGB(220, 220, 220)
+box.PlaceholderText = "Вставь сюда сырой скрипт..."
+box.PlaceholderColor3 = Color3.fromRGB(120, 120, 130)
+box.Text = ""
+box.MultiLine = true
+box.ClearTextOnFocus = false
+box.TextSize = 12
+box.Font = Enum.Font.Code
+box.TextXAlignment = Enum.TextXAlignment.Left
+box.TextYAlignment = Enum.TextYAlignment.Top
+box.Parent = content
+Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
+
+-- Контейнер для имени и кнопки (чтобы стояли в ряд)
+local rowFrame = Instance.new("Frame")
+rowFrame.Size = UDim2.new(1, 0, 0, 34)
+rowFrame.BackgroundTransparency = 1
+rowFrame.Parent = content
+
+local nameBox = Instance.new("TextBox")
+nameBox.Size = UDim2.new(0.65, -4, 1, 0)
+nameBox.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+nameBox.TextColor3 = Color3.fromRGB(220, 220, 220)
+nameBox.PlaceholderText = "Имя для сохранения"
+nameBox.PlaceholderColor3 = Color3.fromRGB(120, 120, 130)
+nameBox.Text = ""
+nameBox.TextSize = 12
+nameBox.Font = Enum.Font.Gotham
+nameBox.Parent = rowFrame
+Instance.new("UICorner", nameBox).CornerRadius = UDim.new(0, 8)
+
+local saveBtn = Instance.new("TextButton")
+saveBtn.Size = UDim2.new(0.35, -4, 1, 0)
+saveBtn.Position = UDim2.new(0.65, 4, 0, 0)
+saveBtn.BackgroundColor3 = Color3.fromRGB(70, 180, 120)
+saveBtn.Text = "Сохранить"
+saveBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+saveBtn.Font = Enum.Font.GothamBold
+saveBtn.TextSize = 12
+saveBtn.Parent = rowFrame
+Instance.new("UICorner", saveBtn).CornerRadius = UDim.new(0, 8)
+
+-- Кнопка выполнить
+local btn = Instance.new("TextButton")
+btn.Size = UDim2.new(1, 0, 0, 38)
+btn.BackgroundColor3 = Color3.fromRGB(70, 120, 255)
+btn.Text = "Выполнить"
+btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 14
+btn.Parent = content
+Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+
+-- Заголовок списка
+local listLabel = Instance.new("TextLabel")
+listLabel.Size = UDim2.new(1, 0, 0, 20)
+listLabel.BackgroundTransparency = 1
+listLabel.Text = "Сохранённые скрипты:"
+listLabel.TextColor3 = Color3.fromRGB(180, 180, 200)
+listLabel.Font = Enum.Font.GothamBold
+listLabel.TextSize = 12
+listLabel.TextXAlignment = Enum.TextXAlignment.Left
+listLabel.Parent = content
+
+-- Скролл для списка
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, 0, 0, 120)
+scroll.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+scroll.BorderSizePixel = 0
+scroll.ScrollBarThickness = 4
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.Parent = content
+Instance.new("UICorner", scroll).CornerRadius = UDim.new(0, 8)
+
+local scrollPadding = Instance.new("UIPadding")
+scrollPadding.PaddingTop = UDim.new(0, 4)
+scrollPadding.PaddingLeft = UDim.new(0, 4)
+scrollPadding.PaddingRight = UDim.new(0, 4)
+scrollPadding.Parent = scroll
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Padding = UDim.new(0, 4)
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Parent = scroll
+listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    scroll.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 8)
+end)
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, 0, 0, 20)
+status.BackgroundTransparency = 1
+status.Text = ""
+status.TextColor3 = Color3.fromRGB(150, 255, 150)
+status.Font = Enum.Font.Gotham
+status.TextSize = 12
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.Parent = content
+
+-- Анимация открытия
+TweenService:Create(frame, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+    Size = UDim2.new(0, 340, 0, 420)
+}):Play()
+
+local folder = "DeltaScripts"
+if hasFile and not isfolder(folder) then
+    makefolder(folder)
+end
+
+local function setStatus(text, ok)
+    status.Text = text
+    status.TextColor3 = ok and Color3.fromRGB(150, 255, 150) or Color3.fromRGB(255, 150, 150)
+end
+
+local isOpen = true
+local savedHeight = 420
+
+toggleBtn.MouseButton1Click:Connect(function()
+    isOpen = not isOpen
+    if isOpen then
+        toggleBtn.Text = "–"
+        TweenService:Create(frame, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, 340, 0, savedHeight)
+        }):Play()
+        content.Visible = true
+    else
+        toggleBtn.Text = "+"
+        savedHeight = frame.Size.Y.Offset
+        TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, 340, 0, 38)
+        }):Play()
+        content.Visible = false
+    end
+end)
+
+toggleBtn.MouseEnter:Connect(function()
+    TweenService:Create(toggleBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(70, 70, 90)}):Play()
+end)
+toggleBtn.MouseLeave:Connect(function()
+    TweenService:Create(toggleBtn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(50, 50, 65)}):Play()
+end)
+
+local function refreshList()
+    for _, child in ipairs(scroll:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    if not hasFile then
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, 0, 0, 40)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = "Файловые функции недоступны"
+        lbl.TextColor3 = Color3.fromRGB(200, 150, 150)
+        lbl.Font = Enum.Font.Gotham
+        lbl.TextSize = 12
+        lbl.Parent = scroll
+        return
+    end
+    local files = listfiles(folder)
+    for i, path in ipairs(files) do
+        local name = path:match("([^/\\]+)%.lua$") or path:match("([^/\\]+)$")
+        local row = Instance.new("TextButton")
+        row.Size = UDim2.new(1, -8, 0, 30)
+        row.BackgroundColor3 = Color3.fromRGB(40, 40, 52)
+        row.Text = "📄 " .. name
+        row.TextColor3 = Color3.fromRGB(220, 220, 230)
+        row.Font = Enum.Font.Gotham
+        row.TextSize = 12
+        row.TextXAlignment = Enum.TextXAlignment.Left
+        row.Parent = scroll
+        Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+        row.MouseButton1Click:Connect(function()
+            box.Text = readfile(path)
+            setStatus("Загружено: " .. name, true)
+        end)
+    end
+end
+
+saveBtn.MouseButton1Click:Connect(function()
+    if not hasFile then
+        setStatus("Сохранение недоступно (нет файловых функций)", false)
+        return
+    end
+    if box.Text == "" then
+        setStatus("Поле пустое", false)
+        return
+    end
+    local name = nameBox.Text
+    if name == "" then
+        setStatus("Введи имя", false)
+        return
+    end
+    local path = folder .. "/" .. name .. ".lua"
+    writefile(path, box.Text)
+    setStatus("Сохранено: " .. name, true)
+    refreshList()
+end)
+
+btn.MouseButton1Click:Connect(function()
+    local code = box.Text
+    if code == "" then
+        setStatus("Поле пустое", false)
+        return
+    end
+    local ok, err = pcall(function()
+        local fn = loadstring or load
+        if not fn then error("loadstring недоступен") end
+        local func = fn(code)
+        if func then func() end
+    end)
+    if ok then
+        setStatus("Выполнено ✓", true)
+    else
+        setStatus("Ошибка: " .. tostring(err), false)
+    end
+end)
+
+for _, b in ipairs({btn, saveBtn}) do
+    local base = b.BackgroundColor3
+    b.MouseEnter:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.2), {
+            BackgroundColor3 = Color3.new(math.min(base.R + 0.1, 1), math.min(base.G + 0.1, 1), math.min(base.B + 0.1, 1))
+        }):Play()
+    end)
+    b.MouseLeave:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.2), {BackgroundColor3 = base}):Play()
+    end)
+end
+
+local dragging, dragStart, startPos
+title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local d = input.Position - dragStart
+        frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+    end
+end)
+
+refreshList()
+print("Delta Container v4 загружен")
