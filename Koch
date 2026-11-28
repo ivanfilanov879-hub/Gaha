@@ -1,0 +1,359 @@
+--[[
+    Universal Race Clicker (Auto-Clicker) for Delta
+    - Красивое меню с перетаскиванием
+    - Настройка задержки (от 0.001 сек)
+    - Настройка количества кликов за 1 раз (мультиклик)
+    - Настройка координат (по центру или в кастомную точку)
+    - Визуальный прицел (куда нажимает)
+]]
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Удаляем старую версию
+if PlayerGui:FindFirstChild("RaceClicker") then
+    PlayerGui.RaceClicker:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "RaceClicker"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.Parent = PlayerGui
+
+-- Настройки
+local Config = {
+    Enabled = false,
+    Delay = 0.1,       -- Секунды
+    MultiClick = 1,    -- Кликов за раз
+    UseCenter = true,  -- Кликать по центру экрана
+    CustomX = 0.5,     -- Координаты (от 0 до 1)
+    CustomY = 0.5,
+    ShowTarget = true, -- Показывать прицел
+}
+
+-- ==================== ВИЗУАЛЬНЫЙ ПРИЦЕЛ ====================
+local targetDot = Instance.new("Frame")
+targetDot.Size = UDim2.new(0, 20, 0, 20)
+targetDot.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+targetDot.BackgroundTransparency = 0.5
+targetDot.BorderSizePixel = 2
+targetDot.BorderColor3 = Color3.new(1,1,1)
+targetDot.AnchorPoint = Vector2.new(0.5, 0.5)
+targetDot.Visible = false
+targetDot.Parent = ScreenGui
+Instance.new("UICorner", targetDot).CornerRadius = UDim.new(1, 0)
+
+-- ==================== ГЛАВНОЕ МЕНЮ ====================
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 280, 0, 360)
+main.Position = UDim2.new(0, 20, 0.5, -180)
+main.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+main.BorderSizePixel = 0
+main.Active = true
+main.Parent = ScreenGui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = Color3.fromRGB(0, 200, 255)
+stroke.Thickness = 2
+
+-- Заголовок (для перетаскивания)
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 40)
+header.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+header.BorderSizePixel = 0
+header.Parent = main
+Instance.new("UICorner", header).CornerRadius = UDim.new(0, 10)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -60, 1, 0)
+title.Position = UDim2.new(0, 10, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "RACE CLICKER"
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 16
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
+
+-- Кнопка свернуть/закрыть
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -35, 0, 5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.Parent = header
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+closeBtn.MouseButton1Click:Connect(function() main.Visible = false end)
+closeBtn.TouchTap:Connect(function() main.Visible = false end)
+
+-- Кнопка открытия (если закрыли)
+local openBtn = Instance.new("TextButton")
+openBtn.Size = UDim2.new(0, 120, 0, 40)
+openBtn.Position = UDim2.new(0, 20, 0.5, -20)
+openBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+openBtn.Text = "ОТКРЫТЬ МЕНЮ"
+openBtn.TextColor3 = Color3.new(1,1,1)
+openBtn.Font = Enum.Font.GothamBold
+openBtn.TextSize = 12
+openBtn.Visible = false
+openBtn.Parent = ScreenGui
+Instance.new("UICorner", openBtn).CornerRadius = UDim.new(0, 8)
+openBtn.MouseButton1Click:Connect(function() main.Visible = true; openBtn.Visible = false end)
+openBtn.TouchTap:Connect(function() main.Visible = true; openBtn.Visible = false end)
+main:GetPropertyChangedSignal("Visible"):Connect(function()
+    if not main.Visible then openBtn.Visible = true end
+end)
+
+-- Перетаскивание меню
+local dragging, dragInput, dragStart, startPos
+header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = main.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+header.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- ==================== ЭЛЕМЕНТЫ УПРАВЛЕНИЯ ====================
+local function createLabel(text, yPos)
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -20, 0, 20)
+    lbl.Position = UDim2.new(0, 10, 0, yPos)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = text
+    lbl.TextColor3 = Color3.fromRGB(200, 200, 200)
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Parent = main
+    return lbl
+end
+
+local function createBox(text, yPos, defaultText)
+    local box = Instance.new("TextBox")
+    box.Size = UDim2.new(1, -20, 0, 30)
+    box.Position = UDim2.new(0, 10, 0, yPos)
+    box.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+    box.TextColor3 = Color3.new(1,1,1)
+    box.Font = Enum.Font.Gotham
+    box.TextSize = 14
+    box.Text = defaultText
+    box.PlaceholderText = text
+    box.Parent = main
+    Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+    return box
+end
+
+-- 1. Задержка (мс)
+createLabel("Задержка (в секундах, мин. 0.001):", 50)
+local delayBox = createBox("Например: 0.1", 70, "0.1")
+delayBox.FocusLost:Connect(function()
+    local num = tonumber(delayBox.Text)
+    if num and num >= 0.001 then
+        Config.Delay = num
+        delayBox.Text = tostring(num)
+    else
+        delayBox.Text = "0.1"
+        Config.Delay = 0.1
+    end
+end)
+
+-- 2. Мультиклик
+createLabel("Кликов за раз (Multi):", 110)
+local multiBox = createBox("Например: 1", 130, "1")
+multiBox.FocusLost:Connect(function()
+    local num = tonumber(multiBox.Text)
+    if num and num >= 1 then
+        Config.MultiClick = math.floor(num)
+        multiBox.Text = tostring(math.floor(num))
+    else
+        multiBox.Text = "1"
+        Config.MultiClick = 1
+    end
+end)
+
+-- 3. Режим клика (Центр / Кастом)
+local modeBtn = Instance.new("TextButton")
+modeBtn.Size = UDim2.new(1, -20, 0, 30)
+modeBtn.Position = UDim2.new(0, 10, 0, 170)
+modeBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 110)
+modeBtn.Text = "Клик: По центру экрана"
+modeBtn.TextColor3 = Color3.new(1,1,1)
+modeBtn.Font = Enum.Font.Gotham
+modeBtn.TextSize = 13
+modeBtn.Parent = main
+Instance.new("UICorner", modeBtn).CornerRadius = UDim.new(0, 6)
+
+modeBtn.MouseButton1Click:Connect(function()
+    Config.UseCenter = not Config.UseCenter
+    if Config.UseCenter then
+        modeBtn.Text = "Клик: По центру экрана"
+        modeBtn.BackgroundColor3 = Color3.fromRGB(80, 80, 110)
+    else
+        modeBtn.Text = "Клик: В заданную точку"
+        modeBtn.BackgroundColor3 = Color3.fromRGB(150, 80, 0)
+    end
+end)
+
+-- 4. Кастомные координаты (X, Y в пикселях от левого верхнего угла)
+createLabel("Координаты (X, Y) [если не центр]:", 210)
+local coordFrame = Instance.new("Frame")
+coordFrame.Size = UDim2.new(1, -20, 0, 30)
+coordFrame.Position = UDim2.new(0, 10, 0, 230)
+coordFrame.BackgroundTransparency = 1
+coordFrame.Parent = main
+
+local xBox = Instance.new("TextBox")
+xBox.Size = UDim2.new(0.48, 0, 1, 0)
+xBox.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+xBox.TextColor3 = Color3.new(1,1,1)
+xBox.Font = Enum.Font.Gotham
+xBox.TextSize = 13
+xBox.Text = "500"
+xBox.Parent = coordFrame
+Instance.new("UICorner", xBox).CornerRadius = UDim.new(0, 6)
+
+local yBox = Instance.new("TextBox")
+yBox.Size = UDim2.new(0.48, 0, 1, 0)
+yBox.Position = UDim2.new(0.52, 0, 0, 0)
+yBox.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+yBox.TextColor3 = Color3.new(1,1,1)
+yBox.Font = Enum.Font.Gotham
+yBox.TextSize = 13
+yBox.Text = "300"
+yBox.Parent = coordFrame
+Instance.new("UICorner", yBox).CornerRadius = UDim.new(0, 6)
+
+xBox.FocusLost:Connect(function()
+    Config.CustomX = tonumber(xBox.Text) or 500
+    xBox.Text = tostring(Config.CustomX)
+end)
+yBox.FocusLost:Connect(function()
+    Config.CustomY = tonumber(yBox.Text) or 300
+    yBox.Text = tostring(Config.CustomY)
+end)
+
+-- 5. Показывать прицел
+local showTargetBtn = Instance.new("TextButton")
+showTargetBtn.Size = UDim2.new(1, -20, 0, 25)
+showTargetBtn.Position = UDim2.new(0, 10, 0, 270)
+showTargetBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+showTargetBtn.Text = "Показывать прицел: ВКЛ"
+showTargetBtn.TextColor3 = Color3.new(1,1,1)
+showTargetBtn.Font = Enum.Font.Gotham
+showTargetBtn.TextSize = 12
+showTargetBtn.Parent = main
+Instance.new("UICorner", showTargetBtn).CornerRadius = UDim.new(0, 6)
+
+showTargetBtn.MouseButton1Click:Connect(function()
+    Config.ShowTarget = not Config.ShowTarget
+    showTargetBtn.Text = "Показывать прицел: " .. (Config.ShowTarget and "ВКЛ" or "ВЫКЛ")
+    showTargetBtn.BackgroundColor3 = Config.ShowTarget and Color3.fromRGB(50, 150, 50) or Color3.fromRGB(150, 50, 50)
+    targetDot.Visible = Config.ShowTarget and Config.Enabled
+end)
+
+-- 6. Главная кнопка ВКЛ/ВЫКЛ
+local startBtn = Instance.new("TextButton")
+startBtn.Size = UDim2.new(1, -20, 0, 45)
+startBtn.Position = UDim2.new(0, 10, 1, -55)
+startBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+startBtn.Text = "АВТО-КЛИКЕР: ВЫКЛ"
+startBtn.TextColor3 = Color3.new(1,1,1)
+startBtn.Font = Enum.Font.GothamBold
+startBtn.TextSize = 16
+startBtn.Parent = main
+Instance.new("UICorner", startBtn).CornerRadius = UDim.new(0, 8)
+
+startBtn.MouseButton1Click:Connect(function()
+    Config.Enabled = not Config.Enabled
+    if Config.Enabled then
+        startBtn.Text = "АВТО-КЛИКЕР: ВКЛ"
+        startBtn.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+    else
+        startBtn.Text = "АВТО-КЛИКЕР: ВЫКЛ"
+        startBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    end
+    targetDot.Visible = Config.Enabled and Config.ShowTarget
+end)
+startBtn.TouchTap:Connect(function()
+    Config.Enabled = not Config.Enabled
+    if Config.Enabled then
+        startBtn.Text = "АВТО-КЛИКЕР: ВКЛ"
+        startBtn.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
+    else
+        startBtn.Text = "АВТО-КЛИКЕР: ВЫКЛ"
+        startBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    end
+    targetDot.Visible = Config.Enabled and Config.ShowTarget
+end)
+
+
+-- ==================== ЛОГИКА КЛИКЕРА ====================
+local VirtualUser = game:GetService("VirtualUser")
+
+-- Функция получения финальных координат для клика
+local function getClickPos()
+    if Config.UseCenter then
+        local cam = workspace.CurrentCamera
+        return cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2
+    else
+        return Config.CustomX, Config.CustomY
+    end
+end
+
+-- Обновление позиции прицела
+RunService.RenderStepped:Connect(function()
+    if Config.Enabled and Config.ShowTarget then
+        local x, y = getClickPos()
+        -- Переводим пиксели в масштаб (UDim2)
+        local cam = workspace.CurrentCamera
+        targetDot.Position = UDim2.new(0, x, 0, y)
+        targetDot.Visible = true
+    else
+        targetDot.Visible = false
+    end
+end)
+
+-- Поток кликера
+task.spawn(function()
+    while task.wait() do
+        if Config.Enabled then
+            local x, y = getClickPos()
+            
+            -- Делаем клики (MultiClick)
+            for i = 1, Config.MultiClick do
+                pcall(function()
+                    VirtualUser:CaptureController()
+                    -- Нажимаем (MouseButton1)
+                    VirtualUser:Button1Down(Vector2.new(x, y), workspace.CurrentCamera.CFrame)
+                    VirtualUser:Button1Up(Vector2.new(x, y), workspace.CurrentCamera.CFrame)
+                end)
+            end
+            
+            -- Ждем задержку
+            task.wait(Config.Delay)
+        else
+            task.wait(0.1) -- Отдыхаем, если выключено
+        end
+    end
+end)
