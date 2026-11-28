@@ -1,0 +1,256 @@
+--[[
+    Geometry Dash Roblox Mode — Universal Mega Hack
+    Работает на Delta Executor.
+    Включает: Авто-кликер, Auto-Humanoid, Умный прыжок, Fly/Noclip.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local VirtualUser = game:GetService("VirtualUser")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+-- Настройки
+local Settings = {
+    AutoClick = false,
+    AutoClickSpeed = 0.1, -- секунд между кликами
+    HumanoidJump = false,
+    SmartJump = false,
+    Fly = false,
+    Noclip = false,
+}
+
+-- ==================== GUI ====================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MegaHack"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 250, 0, 320)
+main.Position = UDim2.new(0, 20, 0.5, -160)
+main.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+main.BorderSizePixel = 0
+main.Draggable = true
+main.Parent = screenGui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+title.Text = "GD MEGA HACK"
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+title.Parent = main
+Instance.new("UICorner", title).CornerRadius = UDim.new(0, 10)
+
+local function createToggle(text, yPos, key)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -20, 0, 35)
+    btn.Position = UDim2.new(0, 10, 0, yPos)
+    btn.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
+    btn.Text = text .. ": ВЫКЛ"
+    btn.TextColor3 = Color3.new(1,1,1)
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 13
+    btn.Parent = main
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    
+    btn.MouseButton1Click:Connect(function()
+        Settings[key] = not Settings[key]
+        btn.Text = text .. ": " .. (Settings[key] and "ВКЛ" or "ВЫКЛ")
+        btn.BackgroundColor3 = Settings[key] and Color3.fromRGB(0, 180, 100) or Color3.fromRGB(60, 60, 80)
+        
+        if key == "Noclip" then
+            applyNoclip()
+        end
+    end)
+    btn.TouchTap:Connect(function()
+        Settings[key] = not Settings[key]
+        btn.Text = text .. ": " .. (Settings[key] and "ВКЛ" or "ВЫКЛ")
+        btn.BackgroundColor3 = Settings[key] and Color3.fromRGB(0, 180, 100) or Color3.fromRGB(60, 60, 80)
+        
+        if key == "Noclip" then
+            applyNoclip()
+        end
+    end)
+end
+
+createToggle("Auto-Click (Спам)", 50, "AutoClick")
+createToggle("Auto-Humanoid Jump", 95, "HumanoidJump")
+createToggle("Smart Jump (Raycast)", 140, "SmartJump")
+createToggle("Fly (Полет)", 185, "Fly")
+createToggle("Noclip (Сквозь стены)", 230, "Noclip")
+
+local close = Instance.new("TextButton")
+close.Size = UDim2.new(0, 30, 0, 30)
+close.Position = UDim2.new(1, -35, 0, 5)
+close.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
+close.Text = "X"
+close.TextColor3 = Color3.new(1,1,1)
+close.Font = Enum.Font.GothamBold
+close.Parent = title
+Instance.new("UICorner", close).CornerRadius = UDim.new(0, 6)
+close.MouseButton1Click:Connect(function() main.Visible = false end)
+close.TouchTap:Connect(function() main.Visible = false end)
+
+-- ==================== ЛОГИКА ====================
+
+-- 1. AUTO-CLICK (Спам)
+task.spawn(function()
+    while task.wait(Settings.AutoClickSpeed) do
+        if Settings.AutoClick then
+            -- Пытаемся спамить пробел (Humanoid)
+            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+                LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+            -- Пытаемся спамить клик через VirtualUser (для UI)
+            pcall(function()
+                VirtualUser:CaptureController()
+                VirtualUser:Button1Down(Vector2.new(0,0), Camera.CFrame)
+                VirtualUser:Button1Up(Vector2.new(0,0), Camera.CFrame)
+            end)
+        end
+    end
+end)
+
+-- 2. AUTO-HUMANOID JUMP
+task.spawn(function()
+    while task.wait(0.1) do
+        if Settings.HumanoidJump then
+            local char = LocalPlayer.Character
+            if char then
+                local humanoid = char:FindFirstChildOfClass("Humanoid")
+                if humanoid and humanoid:GetState() == Enum.HumanoidStateType.Landed then
+                    humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                end
+            end
+        end
+    end
+end)
+
+-- 3. SMART JUMP (Raycast)
+task.spawn(function()
+    while task.wait(0.05) do
+        if Settings.SmartJump then
+            local char = LocalPlayer.Character
+            if char then
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+                local humanoid = char:FindFirstChildOfClass("Humanoid")
+                if hrp and humanoid and humanoid:GetState() == Enum.HumanoidStateType.Landed then
+                    -- Кидаем луч вперед
+                    local params = RaycastParams.new()
+                    params.FilterDescendantsInstances = {char}
+                    params.FilterType = Enum.RaycastFilterType.Exclude
+                    
+                    local result = Workspace:Raycast(hrp.Position, hrp.CFrame.LookVector * 10, params)
+                    if result then
+                        humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- 4. FLY (Полет)
+local flyConnection = nil
+local function applyFly()
+    if Settings.Fly then
+        if flyConnection then return end
+        local char = LocalPlayer.Character
+        if not char then return end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+        
+        local bv = Instance.new("BodyVelocity")
+        bv.Name = "HackFlyVel"
+        bv.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+        bv.Velocity = Vector3.zero
+        bv.Parent = hrp
+        
+        local bg = Instance.new("BodyGyro")
+        bg.Name = "HackFlyGyro"
+        bg.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+        bg.Parent = hrp
+        
+        flyConnection = RunService.RenderStepped:Connect(function()
+            if not Settings.Fly or not hrp.Parent then
+                if flyConnection then flyConnection:Disconnect() flyConnection = nil end
+                if bv then bv:Destroy() end
+                if bg then bg:Destroy() end
+                return
+            end
+            
+            local move = Vector3.zero
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then move += Camera.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then move -= Camera.CFrame.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then move -= Camera.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then move += Camera.CFrame.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then move += Vector3.new(0, 1, 0) end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then move -= Vector3.new(0, 1, 0) end
+            
+            if move.Magnitude > 0 then move = move.Unit * 50 end
+            bv.Velocity = move
+            bg.CFrame = Camera.CFrame
+        end)
+    else
+        if flyConnection then flyConnection:Disconnect() flyConnection = nil end
+        local char = LocalPlayer.Character
+        if char then
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local bv = hrp:FindFirstChild("HackFlyVel")
+                if bv then bv:Destroy() end
+                local bg = hrp:FindFirstChild("HackFlyGyro")
+                if bg then bg:Destroy() end
+            end
+        end
+    end
+end
+
+-- Обновляем кнопку Fly
+local flyBtn = main:GetChildren()[7] -- Индекс кнопки Fly
+if flyBtn then
+    flyBtn.MouseButton1Click:Connect(applyFly)
+    flyBtn.TouchTap:Connect(applyFly)
+end
+
+-- 5. NOCLIP
+local noclipConnection = nil
+function applyNoclip()
+    if Settings.Noclip then
+        if noclipConnection then return end
+        noclipConnection = RunService.Stepped:Connect(function()
+            local char = LocalPlayer.Character
+            if char then
+                for _, v in pairs(char:GetDescendants()) do
+                    if v:IsA("BasePart") and v.CanCollide then
+                        v.CanCollide = false
+                    end
+                end
+            end
+        end)
+    else
+        if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end
+        local char = LocalPlayer.Character
+        if char then
+            for _, v in pairs(char:GetDescendants()) do
+                if v:IsA("BasePart") then
+                    v.CanCollide = true
+                end
+            end
+        end
+    end
+end
+
+-- Переподключение при респавне
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(1)
+    if Settings.Fly then applyFly() end
+    if Settings.Noclip then applyNoclip() end
+end)
